@@ -232,7 +232,14 @@ label.chk input{width:auto;flex:none;margin:0}
 .bkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin:10px 0}
 .bkgrid>*{min-width:0}.bkday.empty{opacity:.72}.bkday.today{outline:2px solid var(--accent)}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:12px}
-.cgrid>*{min-width:0}.citem img,.citem video{width:100%;max-height:420px;object-fit:contain;background:#000;border-radius:8px;display:block;margin:6px 0}
+.cgrid>*{min-width:0}
+.clockcard{max-width:520px;text-align:center;display:grid;gap:10px;padding:20px}
+.clocknow{font:800 52px/1 var(--f-display,inherit);letter-spacing:1px}
+.clockbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn.big{font-size:20px;padding:16px 26px;border-radius:14px}
+img.selfie{width:44px;height:44px;object-fit:cover;border-radius:50%;margin-right:4px;vertical-align:middle}
+.sumcard{margin:12px 0}.sumtext{white-space:pre-wrap;font:500 14px/1.6 var(--f-body);margin:6px 0 0;overflow-wrap:anywhere}
+.profrow{flex-wrap:wrap;gap:8px}.citem img,.citem video{width:100%;max-height:420px;object-fit:contain;background:#000;border-radius:8px;display:block;margin:6px 0}
 .formcard{display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 /* Inventory */
 .swatch{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.25);margin-right:8px;vertical-align:-2px}
@@ -266,6 +273,7 @@ main{padding-bottom:40px}
       <button data-view="dashboard" id="dashTab" hidden>Dashboard</button>
       <button data-view="board" aria-current="page">Job Board</button>
       <button data-view="jobs">All Jobs</button>
+      <button data-view="clock">Time in</button>
       <button data-view="booking">Booking</button>
       <button data-view="customers">Customers</button>
       <button data-view="prices">Price List</button>
@@ -435,14 +443,14 @@ const fmtDate=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-PH",{month:"sh
 const paid=j=>(j.payments||[]).reduce((a,p)=>a+(Number(p.amount)||0),0);
 const balance=j=>Math.max(0,(Number(j.price)||0)-paid(j));
 
-let state={content:[],expenses:[],inv:{items:[],rolls:[],moves:[],sups:[],pos:[]},sales:[],salesDays:new Map(),salesVer:new Map(),salesCfg:null,att:new Map(),roster:[],loans:[],merits:[],history:new Map(),view:"board",q:"",jobs:[],services:[],employees:[],payslips:[],paySettings:null,canPay:false,period:null,ready:false,live:false};
+let state={clock:[],clockCfg:null,content:[],expenses:[],inv:{items:[],rolls:[],moves:[],sups:[],pos:[]},sales:[],salesDays:new Map(),salesVer:new Map(),salesCfg:null,att:new Map(),roster:[],loans:[],merits:[],history:new Map(),view:"board",q:"",jobs:[],services:[],employees:[],payslips:[],paySettings:null,canPay:false,period:null,ready:false,live:false};
 let db=null, userId=null;
 /* Collections. Payroll ones are locked to Owner/Editors by the db rules declared at publish. */
-const COL={jobs:"jobs",services:"services",employees:"pay_employees",payslips:"pay_slips",settings:"pay_settings",attendance:"attendance",roster:"staff_roster",loans:"pay_loans",history:"pay_history",merits:"pay_merits",sales:"sales",salesDays:"sales_days",salesVer:"sales_verified",salesCfg:"sales_settings",invItems:"inv_items",invRolls:"inv_rolls",invMoves:"inv_moves",invSups:"inv_suppliers",invPOs:"inv_purchases",content:"content",expenses:"expenses"};
+const COL={jobs:"jobs",services:"services",employees:"pay_employees",payslips:"pay_slips",settings:"pay_settings",attendance:"attendance",roster:"staff_roster",loans:"pay_loans",history:"pay_history",merits:"pay_merits",sales:"sales",salesDays:"sales_days",salesVer:"sales_verified",salesCfg:"sales_settings",invItems:"inv_items",invRolls:"inv_rolls",invMoves:"inv_moves",invSups:"inv_suppliers",invPOs:"inv_purchases",content:"content",clock:"clock",clockCfg:"clock_cfg",expenses:"expenses"};
 const DEFAULT_PAY_SETTINGS={company:"RHY STICKER AND CUSTOMIZED DECALS SHOP",trade:"Under the Trade name of Decalboyz and Decal Moto"};
 
 /* ---------- data layer ---------- */
-const local={jobs:new Map(),services:new Map(),employees:new Map(),payslips:new Map(),settings:new Map(),attendance:new Map(),roster:new Map(),loans:new Map(),history:new Map(),merits:new Map(),sales:new Map(),salesDays:new Map(),salesVer:new Map(),salesCfg:new Map(),invItems:new Map(),invRolls:new Map(),invMoves:new Map(),invSups:new Map(),invPOs:new Map(),content:new Map(),expenses:new Map()};
+const local={jobs:new Map(),services:new Map(),employees:new Map(),payslips:new Map(),settings:new Map(),attendance:new Map(),roster:new Map(),loans:new Map(),history:new Map(),merits:new Map(),sales:new Map(),salesDays:new Map(),salesVer:new Map(),salesCfg:new Map(),invItems:new Map(),invRolls:new Map(),invMoves:new Map(),invSups:new Map(),invPOs:new Map(),content:new Map(),clock:new Map(),clockCfg:new Map(),expenses:new Map()};
 async function save(kind,id,data){
   if(db){ const col=db.collection(COL[kind]); const ref=id?col.doc(id):col.doc(); await ref.set(data); return ref.id; }
   const nid=id||Math.random().toString(36).slice(2,10); local[kind].set(nid,{...data,id:nid}); syncLocal(); return nid;
@@ -451,7 +459,7 @@ async function remove(kind,id){
   if(db){ await db.collection(COL[kind]).doc(id).delete(); return; }
   local[kind].delete(id); syncLocal();
 }
-function syncLocal(){ for(const k of ["jobs","services","employees","payslips"]) state[k]=[...local[k].values()]; state.paySettings=local.settings.get("main")||null; state.roster=[...local.roster.values()]; state.att=new Map([...local.attendance.values()].map(a=>[a.id,a])); state.loans=[...local.loans.values()]; state.merits=[...local.merits.values()]; state.history=new Map([...local.history.values()].map(a=>[a.id,a])); state.sales=[...local.sales.values()]; state.salesDays=new Map([...local.salesDays.values()].map(a=>[a.id,a])); state.salesVer=new Map([...local.salesVer.values()].map(a=>[a.id,a])); state.salesCfg=local.salesCfg.get("main")||null; state.inv={items:[...local.invItems.values()],rolls:[...local.invRolls.values()],moves:[...local.invMoves.values()],sups:[...local.invSups.values()],pos:[...local.invPOs.values()]}; state.expenses=[...local.expenses.values()]; state.content=[...local.content.values()]; render(); }
+function syncLocal(){ for(const k of ["jobs","services","employees","payslips"]) state[k]=[...local[k].values()]; state.paySettings=local.settings.get("main")||null; state.roster=[...local.roster.values()]; state.att=new Map([...local.attendance.values()].map(a=>[a.id,a])); state.loans=[...local.loans.values()]; state.merits=[...local.merits.values()]; state.history=new Map([...local.history.values()].map(a=>[a.id,a])); state.sales=[...local.sales.values()]; state.salesDays=new Map([...local.salesDays.values()].map(a=>[a.id,a])); state.salesVer=new Map([...local.salesVer.values()].map(a=>[a.id,a])); state.salesCfg=local.salesCfg.get("main")||null; state.inv={items:[...local.invItems.values()],rolls:[...local.invRolls.values()],moves:[...local.invMoves.values()],sups:[...local.invSups.values()],pos:[...local.invPOs.values()]}; state.expenses=[...local.expenses.values()]; state.content=[...local.content.values()]; state.clock=[...local.clock.values()]; state.clockCfg=local.clockCfg.get("main")||null; render(); }
 
 async function boot(){
   render();
@@ -470,6 +478,8 @@ async function boot(){
   db.collection(COL.invItems).onSnapshot(s=>{ state.inv={...state.inv,items:s.docs.map(d=>({...d.data(),id:d.id}))}; render(); },()=>{});
   db.collection(COL.invRolls).onSnapshot(s=>{ state.inv={...state.inv,rolls:s.docs.map(d=>({...d.data(),id:d.id}))}; render(); },()=>{});
   db.collection(COL.invMoves).onSnapshot(s=>{ state.inv={...state.inv,moves:s.docs.map(d=>({...d.data(),id:d.id}))}; render(); },()=>{});
+  db.collection(COL.clock).onSnapshot(s=>{ state.clock=s.docs.map(d=>({...d.data(),id:d.id})); render(); },()=>{});
+  db.collection(COL.clockCfg).doc("main").onSnapshot(s=>{ state.clockCfg=s.exists?s.data():null; render(); },()=>{});
   db.collection(COL.salesCfg).doc("main").onSnapshot(s=>{ state.salesCfg=s.exists?s.data():null; render(); },()=>{});
   let user=null; try{ user=await window.claude.use("user"); }catch(_){}
   try{ userId=user?await user.id():null; }catch(_){}
@@ -512,11 +522,11 @@ function render(){
   state.pendingRender=false;
   renderStats();
   const v=document.getElementById("view");
-  const quiet=["prices","payroll","attendance","reports","merits","sales","inventory","dashboard","expenses","booking","content"].includes(state.view);
+  const quiet=["prices","payroll","attendance","reports","merits","sales","inventory","dashboard","expenses","booking","content","clock"].includes(state.view);
   document.querySelector(".toolbar").hidden=quiet;
-  document.getElementById("stats").hidden=["payroll","attendance","reports","merits","sales","inventory","dashboard","expenses","booking","content"].includes(state.view);
+  document.getElementById("stats").hidden=["payroll","attendance","reports","merits","sales","inventory","dashboard","expenses","booking","content","clock"].includes(state.view);
   if(!state.ready){ v.innerHTML='<div class="emptybox">Loading shop data…</div>'; return; }
-  ({board:renderBoard,jobs:renderJobs,customers:renderCustomers,prices:renderPrices,payroll:renderPayroll,attendance:renderAttendance,reports:renderReports,merits:renderMerits,sales:renderSales,inventory:state.invCount?countView:state.invSup&&state.canPay?supView:renderInventory,dashboard:renderDashboard,expenses:renderExpenses,booking:renderBooking,content:renderContent})[state.view](v);
+  ({board:renderBoard,jobs:renderJobs,customers:renderCustomers,prices:renderPrices,payroll:renderPayroll,attendance:renderAttendance,reports:renderReports,merits:renderMerits,sales:renderSales,inventory:state.invCount?countView:state.invSup&&state.canPay?supView:renderInventory,dashboard:renderDashboard,expenses:renderExpenses,booking:renderBooking,content:renderContent,clock:renderClock})[state.view](v);
 }
 function renderStats(){
   const J=state.jobs, active=J.filter(j=>j.status!=="done");
@@ -640,6 +650,7 @@ function jobForm(j){
     </div>
     ${!isNew?`<div class="row" style="flex-wrap:wrap;gap:8px"><span class="svc">Para sa customer</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="custMsg" type="button">💬 Message</button><button class="btn" id="docBooking" type="button">Booking confirmation</button><button class="btn" id="docQuote" type="button">Quotation</button><button class="btn" id="docReceipt" type="button">Resibo</button></span></div>`:""}
     ${!isNew?jobExtrasHTML(j):""}
+    ${!isNew&&state.canPay?jobProfitHTML(j):""}
     ${!isNew&&state.canPay?`<div class="row"><span class="svc">May nagkamali o magaling ang gawa sa job na ito?</span><button class="btn" id="giveMerit" type="button">Merit / Demerit</button></div>`:""}
     ${isNew?"":`<div id="delZone"><button class="btn danger small" id="del" type="button">Delete job order</button></div>`}
   `,root=>{
@@ -647,7 +658,7 @@ function jobForm(j){
     const val=id=>root.querySelector("#"+id).value.trim();
     const collect=()=>({...cur,customer:val("f-customer"),phone:val("f-phone"),car:val("f-car"),plate:val("f-plate").toUpperCase(),color:val("f-color"),artist:val("f-artist"),installer:val("f-installer"),operator:val("f-operator"),assigned:[val("f-artist"),val("f-installer"),val("f-operator")].filter(Boolean).map(empName).join(", ")||cur.assigned||"",service:val("f-service"),film:val("f-film"),price:Number(val("f-price"))||0,dropoff:val("f-dropoff"),time:val("f-time"),due:val("f-due"),notes:val("f-notes"),updated:new Date().toISOString()});
     const persist=async(msg)=>{ const data=collect(); delete data.id; try{ const id=await save("jobs",cur.id,data); cur={...data,id}; toast(msg); return cur; }catch(e){ toast("Hindi na-save: "+(e.message||e.code)); } };
-    root.querySelector("#x").onclick=closeDrawer; const dq=root.querySelector("#docQuote"); if(dq){ dq.onclick=()=>jobDoc("quote",collect()); root.querySelector("#docReceipt").onclick=()=>jobDoc("receipt",collect()); root.querySelector("#docBooking").onclick=()=>jobDoc("booking",collect()); root.querySelector("#custMsg").onclick=()=>msgDrawer(collect()); bindJobExtras(root,()=>cur,persist); } const gm=root.querySelector("#giveMerit"); if(gm) gm.onclick=()=>meritForm({jobId:cur.id});
+    root.querySelector("#x").onclick=closeDrawer; const dq=root.querySelector("#docQuote"); if(dq){ dq.onclick=()=>jobDoc("quote",collect()); root.querySelector("#docReceipt").onclick=()=>jobDoc("receipt",collect()); root.querySelector("#docBooking").onclick=()=>jobDoc("booking",collect()); root.querySelector("#custMsg").onclick=()=>msgDrawer(collect()); bindJobExtras(root,()=>cur,persist); bindJobProfit(root,()=>cur,persist); } const gm=root.querySelector("#giveMerit"); if(gm) gm.onclick=()=>meritForm({jobId:cur.id});
     root.querySelector("#f-service").addEventListener("change",e=>{ const s=state.services.find(x=>x.name===e.target.value); const p=root.querySelector("#f-price"); if(s&&!p.value) p.value=s.price; });
     root.querySelectorAll("[data-stage]").forEach(b=>b.onclick=async()=>{ cur.status=b.dataset.stage; if(cur.status==="done"&&!cur.released) cur.released=today(); root.querySelectorAll("[data-stage]").forEach(x=>x.setAttribute("aria-pressed",x===b)); if(cur.id||val("f-customer")) { await persist("Moved to "+stageLabel(cur.status)); } });
     root.querySelector("#jf").addEventListener("submit",async e=>{ e.preventDefault(); if(await persist("Saved")) closeDrawer(); });
@@ -1514,17 +1525,18 @@ function itemForm(it,cat0){ const isNew=!it; it=it||{cat:cat0||"vinyl",type:CAT_
     <label class="f">Low stock kapag (<span id="i-u">${cat==="ink"?"L":"m"}</span>) pababa<input id="i-low" type="number" min="0" step="0.5" value="${esc(it.low??5)}"></label>
     <label class="f">Selling price (₱)<input id="i-price" type="number" min="0" step="1" value="${esc(it.price)}"></label>
     <label class="f">Presyo ay<select id="i-unit"></select></label>
+    <label class="f full">Puhunan (₱ bawat <span class="i-u2">${cat==="ink"?"L":"m"}</span>, para sa kita kada job)<input id="i-cost" type="number" min="0" step="0.5" value="${esc(it.costPer??"")}" placeholder="kung walang presyo sa Supplier order"></label>
     <label class="f full">Notes<input id="i-notes" value="${esc(it.notes)}" placeholder="hal. brand"></label></div>
     <div class="row">${!isNew?`<button type="button" class="btn danger" id="i-del">Delete</button>`:"<span></span>"}<button class="btn primary" type="submit">Save</button></div></form>`,root=>{
     root.querySelector("#x").onclick=closeDrawer;
     const fill=()=>{ const types=CAT_TYPES[cat]; root.querySelector("#i-type").innerHTML=types.map(t=>`<option ${it.type===t?"selected":""}>${t}</option>`).join("");
       root.querySelector("#i-unit").innerHTML=unitsFor(cat).map(([k,l])=>`<option value="${k}" ${it.unit===k?"selected":""}>${l}</option>`).join("");
-      root.querySelector("#i-u").textContent=cat==="ink"?"L":"m"; };
+      root.querySelector("#i-u").textContent=cat==="ink"?"L":"m"; root.querySelector(".i-u2").textContent=cat==="ink"?"L":"m"; };
     fill(); root.querySelector("#i-cat").onchange=e=>{ cat=e.target.value; root.querySelector("#i-low").value=cat==="ink"?1:5; fill(); };
     const del=root.querySelector("#i-del"); if(del) del.onclick=async()=>{ if(state.inv.rolls.some(r=>r.itemId===it.id)){ toast("May laman pa ito. Burahin muna ang rolls o bote."); return; } if(del.dataset.sure!=="1"){ del.dataset.sure="1"; del.textContent="Sigurado? I-tap ulit"; return; } await remove("invItems",it.id); toast("Na-delete"); closeDrawer(); };
     root.querySelector("#if").addEventListener("submit",async ev=>{ ev.preventDefault(); const g=id=>root.querySelector("#"+id).value.trim();
       const name=g("i-name"); if(state.inv.items.some(x=>x.id!==it.id&&(x.name||"").toLowerCase()===name.toLowerCase())){ toast("May item na ganyan ang pangalan."); return; }
-      const {id,...rest}=it; const data={...rest,name,cat,type:g("i-type"),low:num(g("i-low")),price:num(g("i-price")),unit:g("i-unit"),notes:g("i-notes"),updated:new Date().toISOString()};
+      const {id,...rest}=it; const data={...rest,name,cat,type:g("i-type"),low:num(g("i-low")),price:num(g("i-price")),unit:g("i-unit"),costPer:num(g("i-cost")),notes:g("i-notes"),updated:new Date().toISOString()};
       try{ const nid=await save("invItems",it.id,data); toast("Saved"); itemDrawer(invItem(nid)||{...data,id:nid}); }catch(e){ toast("Hindi na-save: "+(e.message||e.code)); } });
   });
 }
@@ -1569,7 +1581,7 @@ function adjustForm(r,it){ if(!r) return; const l=rollLeft(r), u=U(it);
       try{ await save("invMoves",null,d); toast("Na-adjust"); itemDrawer(invItem(it.id)); }catch(e){ toast("Hindi na-save: "+(e.message||e.code)); } });
   });
 }
-const reasonsFor=it=>isInk(it)?["Kinarga sa printer","Benta","Sira / waste","Iba pa"]:INV_REASONS;
+const reasonsFor=it=>isInk(it)?["Kinarga sa printer","Job order","Benta","Sira / waste","Iba pa"]:INV_REASONS;
 function useForm(pre){ let reason=pre.reason||"";
   const jobs=state.jobs.filter(j=>j.status!=="done").sort((a,b)=>(a.plate||"").localeCompare(b.plate||""));
   openDrawer(`<div class="row"><h2>Gumamit / nabenta</h2><button class="btn small" id="x">Close</button></div>
@@ -1578,11 +1590,11 @@ function useForm(pre){ let reason=pre.reason||"";
     <label class="f" id="u-rolll">Saang roll<select id="u-roll"></select></label>
     <label class="f"><span id="u-ml">Ilang metro (m)</span><input id="u-m" class="bigamt" type="number" min="0.1" step="0.1" required placeholder="0"></label>
     <div><div class="lbl">Para saan</div><div class="presets" id="u-reasons"></div></div>
-    <label class="f" id="u-jobl">Job order<select id="u-job"><option value="">— wala —</option>${jobs.map(j=>`<option value="${esc(j.id)}">${esc([j.plate,j.customer,j.service].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>
+    <label class="f" id="u-jobl">Job order<select id="u-job"><option value="">— wala —</option>${jobs.concat(pre.jobId&&!jobs.some(j=>j.id===pre.jobId)?state.jobs.filter(j=>j.id===pre.jobId):[]).map(j=>`<option value="${esc(j.id)}" ${pre.jobId===j.id?"selected":""}>${esc([j.plate,j.customer,j.service].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>
     <label class="f">Note (optional)<input id="u-note" placeholder="hal. side decals, 2 pcs"></label>
     <label class="f">Nag-encode<select id="u-by" required><option value="">Piliin ang pangalan mo</option>${encoders().map(([id,n])=>`<option value="${esc(id)}" ${lastEncoder()===id?"selected":""}>${esc(n)}</option>`).join("")}</select></label>
     <div class="row"><span class="svc" id="u-msg"></span><button class="btn primary" type="submit">Ibawas sa stock</button></div></form>`,root=>{
-    root.querySelector("#x").onclick=closeDrawer;
+    root.querySelector("#x").onclick=()=>{ const bj=pre.back&&state.jobs.find(x=>x.id===pre.back); bj?jobForm(bj):closeDrawer(); };
     const jl=root.querySelector("#u-jobl");
     const setReasons=()=>{ const it=invItem(root.querySelector("#u-item").value), list=reasonsFor(it); if(!list.includes(reason)) reason=list[0];
       root.querySelector("#u-reasons").innerHTML=list.map(r=>`<button type="button" class="chipbtn" data-ur="${esc(r)}" aria-pressed="${reason===r}">${esc(r)}</button>`).join("");
@@ -1599,7 +1611,7 @@ function useForm(pre){ let reason=pre.reason||"";
       if(!itemId){ m.textContent="Piliin ang item."; return; } if(!(meters>0)){ m.textContent="Ilagay kung ilan."; return; } if(!by){ m.textContent="Piliin ang pangalan mo."; return; }
       try{ localStorage.setItem("dbz-encoder",by); }catch(_){}
       try{ const parts=await recordUse({itemId,meters,rollId:g("u-roll"),reason,jobId:reason==="Job order"?g("u-job"):"",by,note:g("u-note")});
-        const it=invItem(itemId); toast(`Ibinawas: ${meters} ${U(it)} ${it?.name||""}${parts.length>1?" (2 "+(isInk(it)?"bote":"roll")+")":""}`); closeDrawer();
+        const it=invItem(itemId); toast(`Ibinawas: ${meters} ${U(it)} ${it?.name||""}${parts.length>1?" (2 "+(isInk(it)?"bote":"roll")+")":""}`); { const bj=pre.back&&state.jobs.find(x=>x.id===pre.back); bj?setTimeout(()=>jobForm(state.jobs.find(x=>x.id===pre.back)),50):closeDrawer(); }
         const s=invStatus(it); if(s[0]!=="ok") setTimeout(()=>toast(`${it.name}: ${s[1]} (${itemLeft(itemId)} ${U(it)} na lang)`),2300);
       }catch(e){ m.textContent=e.message||"Hindi na-save."; } });
   });
@@ -1770,6 +1782,136 @@ function tipsReportHTML(range){
     ${[...rows].sort((a,b)=>b[1].amt-a[1].amt).map(([id,r])=>`<tr><td><b>${esc(empName(id)||"—")}</b></td><td class="num">${r.n}</td><td class="num"><b>${peso(r.amt)}</b></td><td class="svc">${esc(r.jobs.join(", "))}</td></tr>`).join("")||`<tr><td colspan="4" class="svc">Walang tip sa panahong ito.</td></tr>`}
     ${rows.size?`<tr><td><b>Total</b></td><td></td><td class="num"><b>${peso(tot)}</b></td><td></td></tr>`:""}</tbody></table></div>`;
 }
+
+/* ---------- profit per job ----------
+   Material cost = every inventory move tagged with this job × the cost per m (or per L) of the roll it came from:
+   the roll's purchase cost ÷ its length, else the item's "puhunan bawat m/L". */
+function rollUnitCost(r){ if(r&&num(r.cost)&&num(r.lengthM)) return num(r.cost)/num(r.lengthM); return num(invItem(r?.itemId)?.costPer); }
+function jobCost(j){ const lines=[]; let mat=0, missing=0;
+  for(const x of state.inv.moves.filter(x=>x.jobId&&x.jobId===j.id)){ const r=state.inv.rolls.find(r=>r.id===x.rollId); const uc=r?rollUnitCost(r):num(invItem(x.itemId)?.costPer); if(!uc) missing++; const c=num(x.meters)*uc; mat+=c; lines.push({x,uc,c}); }
+  const other=num(j.otherCost), price=num(j.price), profit=price-mat-other;
+  return {mat,other,price,profit,lines,missing,margin:price?profit/price:0}; }
+const pct=v=>`${Math.round(v*100)}%`;
+function jobProfitHTML(j){ const c=jobCost(j);
+  return `<div class="section" id="profSec"><h4>Kita sa job na ito <span class="svc" style="text-transform:none;letter-spacing:0">· ikaw lang ang nakakakita</span></h4>
+    <div class="pay"><span>Presyo</span><b class="money">${peso(c.price)}</b></div>
+    ${c.lines.map(({x,uc,c:cc})=>{ const it=invItem(x.itemId); return `<div class="pay"><span>− ${esc(it?.name||"?")} · ${m2(x.meters)} ${U(it)}${uc?` × ${peso(m2(uc))}`:' <span class="chip warn">walang puhunan</span>'}</span><span class="money">${peso(m2(cc))}</span></div>`; }).join("")||'<div class="svc">Wala pang vinyl o ink na naibawas para sa job na ito.</div>'}
+    <div class="grid2"><label class="f">Ibang gastos sa job (₱)<input id="oc-amt" type="number" min="0" step="10" value="${esc(j.otherCost||"")}" placeholder="0"></label><label class="f">Para saan<input id="oc-note" value="${esc(j.otherCostNote||"")}" placeholder="hal. laminate, pinagawa sa labas"></label></div>
+    <div class="row profrow"><span>Kita <b class="money" style="font-size:22px;color:${c.profit<0?"var(--bad)":"var(--ok)"}">${peso(m2(c.profit))}</b> <span class="chip ${c.margin<0.3?"warn":"ok"}">${pct(c.margin)} margin</span></span>
+      <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" type="button" id="useForJob">− Ibawas ang vinyl/ink na nagamit</button><button class="btn small" type="button" id="ocSave">Save gastos</button></span></div>
+    ${c.missing?`<div class="svc" style="color:var(--warn)">May ${c.missing} item na walang puhunan, kaya kulang pa ang bawas. Ilagay ang presyo sa Supplier order, o sa Inventory > item > Edit > "Puhunan".</div>`:""}
+    <div class="svc">Hindi kasama ang sahod at kuryente. Iyon ay nasa Gastos para sa buong buwan.</div></div>`; }
+function bindJobProfit(root,getCur,persist){ const s=root.querySelector("#ocSave"); if(!s) return;
+  s.onclick=async()=>{ const cur=getCur(); cur.otherCost=num(root.querySelector("#oc-amt").value); cur.otherCostNote=root.querySelector("#oc-note").value.trim(); const saved=await persist("Na-save"); if(saved) jobForm(saved); };
+  root.querySelector("#useForJob").onclick=()=>{ const cur=getCur(); useForm({reason:"Job order",jobId:cur.id,back:cur.id}); }; }
+const svcGroup=s=>String(s||"Iba pa").split(/[·,(\-–]/)[0].trim()||"Iba pa";
+function jobsReportHTML(range){
+  const L=state.jobs.filter(j=>{ const d=j.released||(j.status==="done"?(j.updated||"").slice(0,10):""); return d&&d>=range.from&&d<=range.to; }).map(j=>({j,c:jobCost(j)})).sort((a,b)=>b.c.profit-a.c.profit);
+  const tot=L.reduce((a,{c})=>({price:a.price+c.price,mat:a.mat+c.mat+c.other,profit:a.profit+c.profit}),{price:0,mat:0,profit:0});
+  const g=new Map(); L.forEach(({j,c})=>{ const k=svcGroup(j.service); const r=g.get(k)||{n:0,price:0,profit:0}; r.n++; r.price+=c.price; r.profit+=c.profit; g.set(k,r); });
+  return `<div class="svc" style="margin-bottom:10px">Mga job na na-Release sa panahong ito. Kita = presyo − vinyl/ink na nagamit − ibang gastos sa job (hindi kasama ang sahod at bills).</div>
+    <section class="stats"><div class="stat"><b>${L.length}</b><span>Job na na-release</span></div><div class="stat"><b>${peso(m2(tot.price))}</b><span>Kabuuang presyo</span></div><div class="stat"><b>${peso(m2(tot.mat))}</b><span>Materyales at gastos</span></div><div class="stat big"><b style="color:var(--ok)">${peso(m2(tot.profit))}</b><span>Kita sa mga job (${tot.price?pct(tot.profit/tot.price):"0%"})</span></div></section>
+    ${g.size?`<h4 class="mxh">Ayon sa serbisyo</h4><div class="tbl"><table><thead><tr><th>Serbisyo</th><th class="num">Ilang job</th><th class="num">Presyo</th><th class="num">Kita</th><th class="num">Margin</th></tr></thead><tbody>
+      ${[...g].sort((a,b)=>b[1].profit-a[1].profit).map(([k,r])=>`<tr><td><b>${esc(k)}</b></td><td class="num">${r.n}</td><td class="num">${peso(m2(r.price))}</td><td class="num"><b>${peso(m2(r.profit))}</b></td><td class="num">${r.price?pct(r.profit/r.price):"—"}</td></tr>`).join("")}</tbody></table></div>`:""}
+    <h4 class="mxh">Bawat job</h4><div class="tbl"><table><thead><tr><th>Job</th><th>Serbisyo</th><th class="num">Presyo</th><th class="num">Materyales</th><th class="num">Iba pa</th><th class="num">Kita</th><th class="num">Margin</th></tr></thead><tbody>
+      ${L.map(({j,c})=>`<tr class="click" data-open="${esc(j.id)}"><td><span class="plate">${esc(j.plate||"—")}</span> ${esc(j.customer||"")}</td><td>${esc(j.service||"")}${c.missing?' <span class="chip warn">kulang ang puhunan</span>':""}</td><td class="num">${peso(c.price)}</td><td class="num">${peso(m2(c.mat))}</td><td class="num">${c.other?peso(c.other):"—"}</td><td class="num"><b style="color:${c.profit<0?"var(--bad)":""}">${peso(m2(c.profit))}</b></td><td class="num">${pct(c.margin)}</td></tr>`).join("")||`<tr><td colspan="7" class="svc">Walang na-release na job sa panahong ito.</td></tr>`}</tbody></table></div>`;
+}
+
+/* ---------- staff clock-in on the phone ----------
+   clock/<date>_<empId>: time in/out with selfie and distance from the shop. Time in also writes the
+   attendance doc (Present 8, plus "in" when late) so payroll uses it. clock_cfg/main holds the shop's location. */
+const clockCfg=()=>state.clockCfg||{};
+const distM=(a,b,c,d)=>{ const R=6371000, r=x=>x*Math.PI/180; const dl=r(c-a), dn=r(d-b); const h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2; return Math.round(2*R*Math.asin(Math.sqrt(h))); };
+const hhmm=d=>`${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+function getLoc(){ return new Promise(res=>{ if(!navigator.geolocation) return res(null); let done=false; const t=setTimeout(()=>{ if(!done){ done=true; res(null); } },12000);
+  try{ navigator.geolocation.getCurrentPosition(p=>{ if(done) return; done=true; clearTimeout(t); res({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy||0)}); },()=>{ if(done) return; done=true; clearTimeout(t); res(null); },{enableHighAccuracy:true,timeout:11000,maximumAge:0}); }catch(_){ done=true; clearTimeout(t); res(null); } }); }
+function locChip(dist,acc){ const cfg=clockCfg(); if(dist==null||dist==="") return '<span class="chip warn">Walang lokasyon</span>'; if(!num(cfg.lat)) return `<span class="chip">${dist} m</span>`;
+  return dist<=num(cfg.radius||150)?`<span class="chip ok">Nasa shop · ${dist} m</span>`:`<span class="chip bad">Malayo · ${dist>=1000?(dist/1000).toFixed(1)+" km":dist+" m"}</span>`; }
+function renderClock(v){
+  const t=today(), now=new Date(), admin=state.canPay, staff=attStaff(), me=state.clockEmp||lastEncoder()||"";
+  const date=admin?(state.clockDate||t):t, rec=id=>state.clock.find(c=>c.id===`${date}_${id}`);
+  const mine=me&&me!=="owner"?state.clock.find(c=>c.id===`${t}_${me}`):null;
+  v.innerHTML=`<div class="payhead"><h2>Time in</h2>${admin?`<button class="btn" id="clkCfg">Lokasyon ng shop</button>`:""}</div>
+    <div class="clockcard dcard"><div class="clocknow" id="clkNow">${esc(fmtTime12(hhmm(now)))}</div><div class="svc">${esc(WD[now.getDay()])}, ${esc(fmtDate(t))} · pasok 9:00 AM, labas 6:00 PM</div>
+      <label class="f">Pangalan mo<select id="clkEmp"><option value="">Piliin</option>${staff.map(e=>`<option value="${esc(e.id)}" ${me===e.id?"selected":""}>${esc(e.name)}</option>`).join("")}</select></label>
+      <div id="clkState">${mine?`<div class="dline"><span>Time in <b>${esc(fmtTime12(mine.inTime))}</b>${mine.late?` <span class="chip warn">Late</span>`:` <span class="chip ok">On time</span>`}</span>${locChip(mine.inDist)}</div>${mine.outTime?`<div class="dline"><span>Time out <b>${esc(fmtTime12(mine.outTime))}</b></span>${locChip(mine.outDist)}</div>`:""}`:""}</div>
+      <div class="clockbtns"><button class="btn primary big" id="clkIn" ${mine?"hidden":""}>📷 Time in</button><button class="btn big" id="clkOut" ${mine&&!mine.outTime?"":"hidden"}>📷 Time out</button></div>
+      <input type="file" id="clkCam" accept="image/*" capture="user" hidden>
+      <div class="svc" id="clkMsg">${mine&&mine.outTime?"Tapos na ang araw mo. Ingat pauwi!":"Kukuha ng selfie at lokasyon mo. Payagan ang camera at location kapag nagtanong ang phone."}</div></div>
+    ${admin?`<div class="payhead" style="margin-top:18px"><h3 style="margin:0">Time-in log</h3><input type="date" id="clkDate" value="${esc(date)}" max="${t}"><button class="btn" id="clkAb">I-AB ang walang time in</button></div>
+    <div class="tbl"><table><thead><tr><th>Staff</th><th>Time in</th><th>Time out</th><th>Lokasyon</th><th>Selfie</th></tr></thead><tbody>
+    ${staff.map(e=>{ const c=rec(e.id), a=state.att.get(attKey(date,e.id)), rd=dowOf(date)===Number(e.restDay??0);
+      return `<tr><td><b>${esc(e.name)}</b></td><td>${c?`<b>${esc(fmtTime12(c.inTime))}</b>${c.late?' <span class="chip warn">Late</span>':""}`:rd?'<span class="chip">Rest day</span>':a&&String(a.h).toUpperCase()==="AB"?'<span class="chip bad">AB</span>':'<span class="svc">Wala pa</span>'}</td>
+        <td>${c?.outTime?esc(fmtTime12(c.outTime)):"—"}</td><td>${c?locChip(c.inDist):"—"}</td>
+        <td>${[c?.inPhoto,c?.outPhoto].map(okUrl).filter(Boolean).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img class="selfie" src="${esc(u)}" alt="Selfie ${esc(e.name)}" loading="lazy"></a>`).join("")||"—"}</td></tr>`; }).join("")}</tbody></table></div>
+    <div class="svc">Ang time in ay kusang pumapasok sa Attendance. Kapag late, kusang kinukuwenta ang bawas ayon sa rule ninyo.</div>`:""}`;
+  clearInterval(state.clkTimer); state.clkTimer=setInterval(()=>{ const el=document.getElementById("clkNow"); if(el) el.textContent=fmtTime12(hhmm(new Date())); else clearInterval(state.clkTimer); },15000);
+  v.querySelector("#clkEmp").onchange=e=>{ state.clockEmp=e.target.value; try{ localStorage.setItem("dbz-encoder",e.target.value); }catch(_){} render(); };
+  const cam=v.querySelector("#clkCam"), msg=v.querySelector("#clkMsg"); let mode="in", locP=null;
+  const start=m=>{ const emp=v.querySelector("#clkEmp").value; if(!emp){ msg.textContent="Piliin muna ang pangalan mo."; return; } mode=m; locP=getLoc(); cam.value=""; cam.click(); };
+  v.querySelector("#clkIn").onclick=()=>start("in"); v.querySelector("#clkOut").onclick=()=>start("out");
+  cam.onchange=async()=>{ const file=cam.files[0]; if(!file) return; const emp=v.querySelector("#clkEmp").value, at=new Date(), tm=hhmm(at), d=today();
+    msg.textContent="Kinukuha ang lokasyon…"; const loc=await locP; const cfg=clockCfg(); const dist=loc&&num(cfg.lat)?distM(loc.lat,loc.lng,num(cfg.lat),num(cfg.lng)):(loc?0:null);
+    msg.textContent="Ina-upload ang selfie…"; let photo=null;
+    try{ const assets=await window.claude?.use?.("assets"); if(assets){ const small=await shrinkTo(file,720); const a=await assets.upload(small); photo={id:a.id,url:a.url}; } }catch(_){}
+    const id=`${d}_${emp}`, ex=state.clock.find(c=>c.id===id)||{};
+    try{
+      if(mode==="in"){ const lh=lateHours(tm), late=lh!==null&&!isNaN(lh)&&lh<8;
+        await save("clock",id,{date:d,empId:emp,inAt:at.toISOString(),inTime:tm,late,inLat:loc?.lat??null,inLng:loc?.lng??null,inAcc:loc?.acc??null,inDist:dist,inPhoto:photo?.url||"",inPhotoId:photo?.id||"",uid:userId||""});
+        const a=state.att.get(attKey(d,emp)); const {id:_x,...ra}=a||{}; await save("attendance",attKey(d,emp),{...ra,date:d,empId:emp,h:"8",in:late?tm:"",clock:true});
+        toast(late?`Time in ${fmtTime12(tm)} · late`:`Time in ${fmtTime12(tm)} · on time 👍`);
+      } else { const {id:_y,...rest}=ex; await save("clock",id,{...rest,outAt:at.toISOString(),outTime:tm,outLat:loc?.lat??null,outLng:loc?.lng??null,outDist:dist,outPhoto:photo?.url||"",outPhotoId:photo?.id||""}); toast(`Time out ${fmtTime12(tm)}`); }
+      render();
+    }catch(e){ msg.textContent="Hindi na-save: "+(e.message||e.code); } };
+  if(admin){
+    v.querySelector("#clkDate").onchange=e=>{ state.clockDate=e.target.value; render(); };
+    v.querySelector("#clkCfg").onclick=clockCfgForm;
+    const ab=v.querySelector("#clkAb"); ab.onclick=async()=>{ const miss=staff.filter(e=>!rec(e.id)&&dowOf(date)!==Number(e.restDay??0)&&!(state.att.get(attKey(date,e.id))&&String(state.att.get(attKey(date,e.id)).h).toUpperCase()!=="8"));
+      if(!miss.length){ toast("Lahat ay may time in o rest day."); return; }
+      if(ab.dataset.sure!=="1"){ ab.dataset.sure="1"; ab.textContent=`I-AB si ${miss.map(e=>e.name.split(" ")[0]).join(", ")}?`; return; }
+      for(const e of miss){ const a=state.att.get(attKey(date,e.id)); const {id:_z,...ra}=a||{}; await save("attendance",attKey(date,e.id),{...ra,date,empId:e.id,h:"AB",in:""}); }
+      toast(`${miss.length} na-markahang AB`); render(); };
+  }
+}
+async function shrinkTo(file,max){ try{ const bmp=await createImageBitmap(file); const k=Math.min(1,max/Math.max(bmp.width,bmp.height)); const c=document.createElement("canvas"); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k); c.getContext("2d").drawImage(bmp,0,0,c.width,c.height); return await new Promise(r=>c.toBlob(b=>r(b||file),"image/jpeg",0.8)); }catch(_){ return file; } }
+function clockCfgForm(){ const cfg=clockCfg();
+  openDrawer(`<div class="row"><h2>Lokasyon ng shop</h2><button class="btn small" id="x">Close</button></div>
+  <form id="ccf" class="section"><p class="svc">Pumunta sa loob ng shop, tapos pindutin ang "Gamitin ang lokasyon ko ngayon". Ito ang gagamitin para malaman kung nasa shop talaga ang staff nang mag-time in.</p>
+    <button type="button" class="btn primary" id="ccHere">📍 Gamitin ang lokasyon ko ngayon</button>
+    <div class="grid2"><label class="f">Latitude<input id="cc-lat" value="${esc(cfg.lat??"")}" inputmode="decimal"></label><label class="f">Longitude<input id="cc-lng" value="${esc(cfg.lng??"")}" inputmode="decimal"></label>
+      <label class="f">Layo na pwede (metro)<input id="cc-rad" type="number" min="30" step="10" value="${esc(cfg.radius??150)}"></label></div>
+    <div class="row"><span class="svc" id="cc-msg"></span><button class="btn primary" type="submit">Save</button></div></form>`,root=>{
+    root.querySelector("#x").onclick=closeDrawer;
+    root.querySelector("#ccHere").onclick=async()=>{ const m=root.querySelector("#cc-msg"); m.textContent="Kinukuha…"; const l=await getLoc(); if(!l){ m.textContent="Hindi makuha ang lokasyon. Payagan ang Location, o buksan sa online na bersyon."; return; } root.querySelector("#cc-lat").value=l.lat.toFixed(6); root.querySelector("#cc-lng").value=l.lng.toFixed(6); m.textContent=`Nakuha (±${l.acc} m). Pindutin ang Save.`; };
+    root.querySelector("#ccf").addEventListener("submit",async ev=>{ ev.preventDefault(); try{ await save("clockCfg","main",{lat:num(root.querySelector("#cc-lat").value),lng:num(root.querySelector("#cc-lng").value),radius:num(root.querySelector("#cc-rad").value)||150,updated:new Date().toISOString()}); toast("Saved"); closeDrawer(); }catch(e){ toast("Hindi na-save: "+(e.message||e.code)); } });
+  });
+}
+
+/* ---------- end-of-day summary, computed live in the browser (works the same on the online site) ---------- */
+function daySummary(d){
+  const T=dayTotals(daySales(d)), info=dayInfo(d), ex=allExpenses(d,d).reduce((a,e)=>a+num(e.amount),0);
+  const staff=(state.canPay?state.employees:state.roster).filter(e=>e.active!==false&&!(e.left&&d>e.left));
+  const late=[], ab=[], noIn=[];
+  for(const e of staff){ const a=state.att.get(attKey(d,e.id)), c=state.clock.find(c=>c.id===`${d}_${e.id}`), rd=dowOf(d)===Number(e.restDay??0);
+    const h=a?String(a.h??"").toUpperCase():""; const first=(e.name||"").split(" ")[0];
+    if(h==="AB") ab.push(first); else if((c&&c.late)||(a&&a.in&&lateHours(a.in)<8)) late.push(`${first} (${fmtTime12(c?.inTime||a.in)})`); else if(!rd&&!a&&!c&&state.clock.some(x=>x.date===d)) noIn.push(first); }
+  const released=state.jobs.filter(j=>j.released===d), inJobs=state.jobs.filter(j=>j.dropoff===d);
+  const low=state.inv.items.filter(it=>["low","out"].includes(invStatus(it)[0]));
+  const tips=state.jobs.flatMap(j=>(j.tips||[]).filter(t=>t.date===d)).reduce((a,t)=>a+num(t.amount),0);
+  const L=[`Decalboyz · ${fmtDate(d)}`,
+    `Benta: ${peso(T.total)} (${T.count} bayad) · Cash ${peso(T.cash)} · GCash ${peso(T.gcash)}${T.maya?` · Maya ${peso(T.maya)}`:""}${T.bank?` · Bank ${peso(T.bank)}`:""}`,
+    info?.closed?`Kaha: sarado · bilang ${peso(info.counted)} vs dapat ${peso(info.expected)} (${num(info.counted)-num(info.expected)===0?"sakto":(num(info.counted)-num(info.expected)>0?"sobra ":"kulang ")+peso(Math.abs(num(info.counted)-num(info.expected)))})`:"Kaha: HINDI PA NAISASARA",
+    `Gastos: ${peso(ex)}${T.out?` (cash out sa kaha ${peso(T.out)})`:""}`,
+    `Late: ${late.join(", ")||"wala"}`, `Absent: ${ab.join(", ")||"wala"}`, ...(noIn.length?[`Walang time in: ${noIn.join(", ")}`]:[]),
+    `Jobs: ${released.length} na-release, ${inJobs.length} pumasok`, ...(tips?[`Tips sa staff: ${peso(tips)}`]:[]),
+    ...(low.length?[`Paubos na: ${low.slice(0,6).map(it=>it.name).join(", ")}${low.length>6?` +${low.length-6}`:""}`]:[])];
+  return L.join("\n");
+}
+function summaryCard(){ const d=state.sumDate||today();
+  return `<div class="dcard sumcard"><div class="row"><h4>Buod ng araw</h4><span style="display:flex;gap:6px;align-items:center"><input type="date" id="sumDate" value="${esc(d)}" max="${today()}"><button class="btn small" id="sumShare">I-share / Copy</button></span></div><pre class="sumtext" id="sumText">${esc(daySummary(d))}</pre></div>`; }
+function bindSummary(v){ const di=v.querySelector("#sumDate"); if(!di) return; di.onchange=e=>{ state.sumDate=e.target.value; render(); };
+  v.querySelector("#sumShare").onclick=async()=>{ const t=v.querySelector("#sumText").textContent; try{ if(navigator.share){ await navigator.share({text:t}); return; } }catch(_){ }
+    try{ await navigator.clipboard.writeText(t); toast("Na-copy ang buod"); }catch(_){ toast("Hindi ma-copy"); } }; }
 
 /* ---------- suppliers and purchase orders ----------
    inv_purchases: one per order. Local supplier is usually paid monthly (unpaid until marked paid);
@@ -2223,6 +2365,7 @@ function renderDashboard(v){
     </section>
     <div class="dcard"><div class="row"><h4>Benta bawat araw · ${esc(R.label)}</h4><span class="svc">Pinakamataas: ${peso(mx===1&&!perDay.some(Boolean)?0:mx)}</span></div>
       <div class="dbars">${days.map((d,i)=>`<div class="dbar" title="${esc(fmtDate(d))}: ${esc(peso(perDay[i]))}"><i style="height:${Math.round(perDay[i]/mx*100)}%" class="${d===t?"today":""}"></i><span>${parts(d).d}</span></div>`).join("")}</div></div>
+    ${summaryCard()}
     <div class="dgrid">
       ${card(`Jobs na late / due ngayon <span class="chip ${late.length?"bad":"ok"}">${late.length+dueToday.length}</span>`,[...late,...dueToday].slice(0,8).map(jobLine).join("")||'<div class="svc">Walang late. 👍</div>')}
       ${card(`Ready for pickup <span class="chip info">${pickup.length}</span>`,pickup.slice(0,8).map(j=>`<div class="dline click" data-open="${esc(j.id)}"><span><span class="plate">${esc(j.plate||"—")}</span> ${esc(j.customer||"")}</span><span>${balance(j)>0?`<span class="chip warn">Bal ${peso(balance(j))}</span>`:'<span class="chip ok">Paid</span>'}</span></div>`).join("")||'<div class="svc">Wala.</div>')}
@@ -2236,7 +2379,7 @@ function renderDashboard(v){
       ${card(`Pinakamalaking balance`,unpaid.slice(0,6).map(j=>`<div class="dline click" data-open="${esc(j.id)}"><span><span class="plate">${esc(j.plate||"—")}</span> ${esc(j.customer||"")}</span><b>${peso(balance(j))}</b></div>`).join("")||'<div class="svc">Bayad lahat.</div>')}
       ${card(`Cash advance · ${esc(periodLabel(per))}`,caBy.sort((a,b)=>b[1]-a[1]).slice(0,8).map(([e,c])=>`<div class="dline"><span>${esc(e.name)}</span><span>${c>num(e.rate)*(computeSlip(withDays({start:per.start,end:per.end,rate:e.rate},e,per)).regDays||1)/2?'<span class="chip bad">Lampas kalahati</span> ':""}<b>${peso(c)}</b></span></div>`).join("")||'<div class="svc">Wala pang cash advance.</div>',`<button class="btn small" data-go="attendance">Attendance</button>`)}
     </div>`;
-  v.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{ state.view=b.dataset.go; render(); scrollTo(0,0); });
+  v.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{ state.view=b.dataset.go; render(); scrollTo(0,0); }); bindSummary(v);
   v.querySelectorAll("[data-inv]").forEach(r=>r.onclick=()=>itemDrawer(invItem(r.dataset.inv)));
   v.querySelectorAll("[data-sday]").forEach(r=>r.onclick=()=>{ state.salesDate=r.dataset.sday; state.view="sales"; render(); scrollTo(0,0); });
 }
@@ -2294,8 +2437,14 @@ function renderReports(v){
   const ranges=reportRanges(state.rType); if(!ranges.find(x=>x.id===state.rId)) state.rId=ranges[0].id;
   const range=ranges.find(x=>x.id===state.rId);
   if(!state.rKind) state.rKind="pay";
-  const kindSeg=`<div class="seg">${[["pay","Payroll"],["sales","Sales"],["tips","Tips"]].map(([k,l])=>`<button data-rk="${k}" aria-pressed="${state.rKind===k}">${l}</button>`).join("")}</div>`;
+  const kindSeg=`<div class="seg">${[["pay","Payroll"],["sales","Sales"],["jobs","Kita kada job"],["tips","Tips"]].map(([k,l])=>`<button data-rk="${k}" aria-pressed="${state.rKind===k}">${l}</button>`).join("")}</div>`;
   const bindKind=()=>v.querySelectorAll("[data-rk]").forEach(b=>b.onclick=()=>{ state.rKind=b.dataset.rk; render(); });
+  if(state.rKind==="jobs"){
+    v.innerHTML=`<div class="payhead"><h2>Reports</h2>${kindSeg}<div class="seg">${[["month","Monthly"],["quarter","Quarterly"],["year","Yearly"]].map(([k,l])=>`<button data-rt="${k}" aria-pressed="${state.rType===k}">${l}</button>`).join("")}</div>
+      <select id="rSel" aria-label="Period">${ranges.map(x=>`<option value="${x.id}" ${x.id===range.id?"selected":""}>${esc(x.label)}</option>`).join("")}</select></div>${jobsReportHTML(range)}`;
+    bindKind(); v.querySelectorAll("[data-rt]").forEach(b=>b.onclick=()=>{ state.rType=b.dataset.rt; state.rId=null; render(); });
+    v.querySelector("#rSel").onchange=e=>{ state.rId=e.target.value; render(); };
+    v.querySelectorAll("[data-open]").forEach(r=>r.onclick=()=>jobForm(state.jobs.find(j=>j.id===r.dataset.open))); return; }
   if(state.rKind==="tips"){
     v.innerHTML=`<div class="payhead"><h2>Reports</h2>${kindSeg}<div class="seg">${[["month","Monthly"],["quarter","Quarterly"],["year","Yearly"]].map(([k,l])=>`<button data-rt="${k}" aria-pressed="${state.rType===k}">${l}</button>`).join("")}</div>
       <select id="rSel" aria-label="Period">${ranges.map(x=>`<option value="${x.id}" ${x.id===range.id?"selected":""}>${esc(x.label)}</option>`).join("")}</select></div>${tipsReportHTML(range)}`;
@@ -2580,6 +2729,8 @@ async function backupExcel(){
   add("Expenses",[["Date","Category","Details","Method","Amount","Source"],...allExpenses("0000-01-01","9999-12-31").slice().reverse().map(e=>[e.date,e.category,e.desc||"",e.method||"",num(e.amount),e.src==="kaha"?"Sales cash out":e.src==="po"?"Supplier order":"Expenses"])]);
   add("Tips",[["Date","Staff","Amount","Plate","Customer"],...state.jobs.flatMap(j=>(j.tips||[]).map(t=>[t.date,empName(t.empId),num(t.amount),j.plate||"",j.customer||""]))]);
   add("Warranty",[["Date","Plate","Customer","Issue","Action","Covered","Done","Note"],...state.jobs.flatMap(j=>(j.claims||[]).map(c=>[c.date,j.plate||"",j.customer||"",c.issue,c.action,c.covered===false?"No":"Yes",c.done||"",c.note||""]))]);
+  add("Time in",[["Date","Staff","Time in","Late","Distance (m)","Time out","Selfie in","Selfie out"],...state.clock.slice().sort((a,b)=>(a.id||"").localeCompare(b.id||"")).map(c=>[c.date,empName(c.empId),c.inTime||"",c.late?"Yes":"",c.inDist??"",c.outTime||"",c.inPhoto||"",c.outPhoto||""])]);
+  add("Job Profit",[["Released","Plate","Customer","Service","Price","Materials","Other cost","Profit"],...state.jobs.filter(j=>j.released).map(j=>{ const c=jobCost(j); return [j.released,j.plate||"",j.customer||"",j.service||"",c.price,m2(c.mat),c.other,m2(c.profit)]; })]);
   add("Job Orders",[["Plate","Car","Customer","Phone","Service","Stage","Price","Paid","Balance","Drop-off","Due"],...state.jobs.map(j=>[j.plate,j.car,j.customer,j.phone,j.service,stageLabel(j.status),num(j.price),paid(j),balance(j),j.dropoff||"",j.due||""])]);
   const out=X.write(wb,{bookType:"xlsx",type:"array"});
   try{ await dls.save({filename:`Decalboyz_Backup_${today()}.xlsx`,data:new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})}); toast("Backup downloaded"); }catch(e){ if(e?.code!=="declined") toast("Hindi na-download: "+(e?.message||e?.code)); }
@@ -2625,7 +2776,7 @@ function renderMerits(v){
   ${log.length?`<div class="mlog">${log.map(m=>{ const j=state.jobs.find(x=>x.id===m.jobId); const neg=m.type==="demerit";
     return `<div class="mitem ${neg?"d":"m"}"><div class="mpts">${neg?"−":"+"}${Math.abs(num(m.points))}</div><div class="mbody"><b>${esc(empName(m.empId))}</b> <span class="svc">· ${esc(fmtDate(m.date))}${m.role?" · "+esc((ROLES.find(r=>r[0]===m.role)||[,m.role])[1]):""}${m.stage?" · "+esc(m.stage):""}</span>
       <div>${esc(m.reason||"")}</div>${m.note?`<div class="svc">${esc(m.note)}</div>`:""}${j?`<div class="svc">Job: <span class="plate">${esc(j.plate||"—")}</span> ${esc(j.car||"")}</div>`:""}</div>
-      ${m.photoUrl&&/^(\/_blob\/|https:\/\/)/.test(m.photoUrl)?`<a href="${esc(m.photoUrl)}" target="_blank" rel="noopener"><img class="mphoto" src="${esc(m.photoUrl)}" alt="Photo"></a>`:""}
+      ${m.photoUrl&&/^(\/_blob\/|https:\/\/|fsphoto:)/.test(m.photoUrl)?`<a href="${esc(m.photoUrl)}" target="_blank" rel="noopener"><img class="mphoto" src="${esc(m.photoUrl)}" alt="Photo"></a>`:""}
       <button class="btn small" data-mdel="${esc(m.id)}" aria-label="Delete">✕</button></div>`; }).join("")}</div>`
   :`<div class="emptybox"><p>Wala pang naka-log sa buwang ito. I-tap ang <b>+ Log merit / demerit</b>, o buksan ang isang job order at i-tap ang <b>Merit / Demerit</b> doon.</p></div>`}`;
   v.querySelector("#mMonth").onchange=e=>{ state.meritMonth=e.target.value; render(); };
@@ -2709,7 +2860,7 @@ document.getElementById("view").addEventListener("click",e=>{
 });
 document.getElementById("view").addEventListener("focusout",()=>setTimeout(()=>{ if(state.pendingRender&&!document.activeElement?.closest?.("#view [data-emp-log] input, #view [data-wk] input, #view #sf, #view .closebox input, #view .billrow input, #view table.cnt input, #view #invQ")) render(); },50));
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeDrawer(); });
-try{ const v=localStorage.getItem("dbz-view"); if(v&&["dashboard","expenses","content","booking","board","jobs","customers","prices","sales","inventory","payroll","attendance","reports","merits"].includes(v)) state.view=v; }catch(_){}
+try{ const v=localStorage.getItem("dbz-view"); if(v&&["dashboard","expenses","content","booking","clock","board","jobs","customers","prices","sales","inventory","payroll","attendance","reports","merits"].includes(v)) state.view=v; }catch(_){}
 boot();
 </script>
 
