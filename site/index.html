@@ -222,7 +222,7 @@ footer a{color:#d4d4d8}
 .hours .btn{width:100%;margin-top:18px}
 .addr{margin-top:14px;font-size:15px;color:#d4d4d8}
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"AutoBodyShop","name":"Decalboyz","telephone":"+639171586498","address":{"@type":"PostalAddress","addressLocality":"Lipa City","addressRegion":"Batangas","addressCountry":"PH"},"openingHours":"Mo-Sa 09:00-17:00","sameAs":["https://www.facebook.com/profile.php?id=100063638780791"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"AutoBodyShop","name":"Decalboyz","telephone":"+639171586498","address":{"@type":"PostalAddress","streetAddress":"561 MK Lina St., San Lorenzo Ville 2, San Sebastian","addressLocality":"Lipa City","addressRegion":"Batangas","addressCountry":"PH"},"openingHours":"Mo-Sa 09:00-17:00","sameAs":["https://www.facebook.com/profile.php?id=100063638780791"]}</script>
 </head>
 <body>
 
@@ -417,11 +417,13 @@ footer a{color:#d4d4d8}
   <div class="wrap">
     <div class="kicker">Visit us</div>
     <h2>Find the shop</h2>
+    <p class="lead">Our wrap bay in San Sebastian, Lipa City. Drop by during shop hours or message us first.</p>
     <div class="visit">
       <div class="map" style="position:relative"><a class="btn btn-red" id="pinBtn" target="_blank" rel="noopener" href="#" style="position:absolute;left:12px;bottom:12px;z-index:2;padding:10px 16px;font-size:14px">📍 Open shop pin in Google Maps</a><iframe id="mapFrame" title="Decalboyz shop location on Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
       <div class="hours">
+        <img src="img/shop.jpg" alt="Inside the Decalboyz Lipa shop: wrap bay, vinyl rack and printers" loading="lazy" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px;margin-bottom:16px">
         <span class="status" id="openStatus"><i></i><span>Opening hours</span></span>
-        <div class="addr" id="addrText">Lipa City, Batangas</div>
+        <div class="addr" id="addrText">561 MK Lina St., San Lorenzo Ville 2, San Sebastian, Lipa City, Batangas</div>
         <table id="hoursTable"></table>
         <a class="btn btn-red" id="dirBtn" target="_blank" rel="noopener" href="#">Get directions</a>
         <p class="fine" id="hoursNote"></p>
@@ -451,7 +453,7 @@ footer a{color:#d4d4d8}
         </a>
         <a href="#visit" id="locLink">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
-          <span><small>Shop location</small><b>Lipa City, Batangas</b><small>Mon–Sat, 9 AM – 5 PM</small></span>
+          <span><small>Shop location</small><b>561 MK Lina St., San Sebastian, Lipa City</b><small>Mon–Sat, 9 AM – 5 PM</small></span>
         </a>
       </div>
     </aside>
@@ -503,7 +505,7 @@ footer a{color:#d4d4d8}
       <div style="margin-top:6px">RHY Sticker and Customized Decals Shop<br>Trade names: Decalboyz and Decal Moto · DTI registered</div>
     </div>
     <div>
-      Lipa City, Batangas<br>
+      561 MK Lina St., San Lorenzo Ville 2,<br>San Sebastian, Lipa City, Batangas<br>
       <a href="tel:+639171586498">0917-158-6498</a> ·
       <a href="https://www.facebook.com/profile.php?id=100063638780791" target="_blank" rel="noopener">Facebook</a><br>
       © <span id="yr">2026</span> Decalboyz
@@ -717,7 +719,7 @@ footer a{color:#d4d4d8}
   /* ---------- Hours & map ---------- */
   function fmtT(t){if(!t)return'';var p=t.split(':'),h=+p[0],m=p[1]||'00';return ((h%12)||12)+(m!=='00'?':'+m:'')+(h<12?' AM':' PM')}
   function renderInfo(I){
-    $('addrText').textContent = I.address||'Lipa City, Batangas';
+    $('addrText').textContent = I.address||'';
     var q = I.mapQuery || I.address || 'Lipa City, Batangas';
     $('mapFrame').src = 'https://maps.google.com/maps?q='+encodeURIComponent(q)+'&z=16&output=embed';
     $('dirBtn').href = I.mapLink || ('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(q));

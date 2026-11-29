@@ -24,8 +24,8 @@ window.DZ_DEFAULTS = {
     note:'Installation included. Final price depends on the unit and the design.'
   },
   info: {
-    address: 'Lipa City, Batangas',
-    mapQuery: 'Lipa City, Batangas',
+    address: '561 MK Lina St., San Lorenzo Ville 2, San Sebastian, Lipa City, Batangas',
+    mapQuery: '561 MK Lina St, San Sebastian, Lipa City, Batangas',
     // Ryan's shop pin (shared 2026-11-29). mapQuery can be set to exact
     // coordinates later, e.g. '13.9411,121.1631', for a precise map preview.
     mapLink: 'https://maps.app.goo.gl/KGVk3JsgYDFvwHy6A',
