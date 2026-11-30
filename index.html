@@ -342,8 +342,8 @@ main{padding-bottom:40px}
 <script>
 (function(){
   /* Fill in from Firebase console > Project settings > Your apps (these values are public by design; data is protected by the security rules). */
-  const FIREBASE_CONFIG = /*CONFIG*/{apiKey:"",authDomain:"",projectId:"",appId:""}/*END*/;
-  const OWNER_EMAILS = /*OWNERS*/[]/*END*/;
+  const FIREBASE_CONFIG = {"apiKey": "AIzaSyAHvTSVg7BD-puXgnVK6PSCooz8QIU4aBQ", "authDomain": "decalboyz-shop.firebaseapp.com", "projectId": "decalboyz-shop", "storageBucket": "decalboyz-shop.firebasestorage.app", "messagingSenderId": "106264371331", "appId": "1:106264371331:web:28d48844694654efe0bbb6"};
+  const OWNER_EMAILS = ["ryanlunar5@gmail.com"];
 
   const gate=document.getElementById("dbzGate"), gmsg=document.getElementById("dbzGateMsg"), gbtn=document.getElementById("dbzGateBtns");
   const show=(msg,btns)=>{ gate.hidden=false; gmsg.innerHTML=msg; gbtn.innerHTML=""; (btns||[]).forEach(([t,fn,cls])=>{ const b=document.createElement("button"); b.textContent=t; if(cls) b.className=cls; b.onclick=fn; gbtn.appendChild(b); }); };
