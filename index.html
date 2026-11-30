@@ -287,6 +287,7 @@ main{padding-bottom:40px}
       <button data-view="content" id="conTab" hidden>Content</button>
     </nav>
     <div class="spacer"></div>
+    <button class="btn" id="quickQuote" style="background:transparent;color:inherit;border-color:color-mix(in srgb,var(--bg) 40%,transparent)">⚡ Quick Quote</button>
     <button class="btn primary" id="newJob">+ New Job Order</button>
   </div>
 </header>
@@ -629,7 +630,9 @@ function jobForm(j){
       <div class="grid2">
         <label class="f full">Service<input id="f-service" list="svcList" placeholder="Full wrap, satin black" value="${esc(j.service)}"><datalist id="svcList">${svcOpts}</datalist></label>
         <label class="f">Film / color<input id="f-film" placeholder="e.g. 3M 2080 Satin Black" value="${esc(j.film)}"></label>
-        <label class="f">Price (₱)<input id="f-price" type="number" min="0" step="50" value="${esc(j.price)}"></label>
+        <label class="f">Qty / units<input id="f-qty" type="number" min="1" step="1" value="${esc(j.qty||1)}"></label>
+        <label class="f">Price per unit (₱)<input id="f-unit" type="number" min="0" step="50" value="${esc(j.unitPrice||j.price)}"></label>
+        <label class="f">Total price (₱)<input id="f-price" type="number" min="0" step="50" value="${esc(j.price)}"></label>
         <label class="f">Drop-off / booking date<input id="f-dropoff" type="date" value="${esc(j.dropoff)}"></label>
         <label class="f">Oras ng dating<input id="f-time" type="time" value="${esc(j.time)}"></label>
         <label class="f">Target release<input id="f-due" type="date" value="${esc(j.due)}"></label>
@@ -656,10 +659,14 @@ function jobForm(j){
   `,root=>{
     let cur={...j,payments:[...(j.payments||[])]};
     const val=id=>root.querySelector("#"+id).value.trim();
-    const collect=()=>({...cur,customer:val("f-customer"),phone:val("f-phone"),car:val("f-car"),plate:val("f-plate").toUpperCase(),color:val("f-color"),artist:val("f-artist"),installer:val("f-installer"),operator:val("f-operator"),assigned:[val("f-artist"),val("f-installer"),val("f-operator")].filter(Boolean).map(empName).join(", ")||cur.assigned||"",service:val("f-service"),film:val("f-film"),price:Number(val("f-price"))||0,dropoff:val("f-dropoff"),time:val("f-time"),due:val("f-due"),notes:val("f-notes"),updated:new Date().toISOString()});
+    const collect=()=>({...cur,customer:val("f-customer"),phone:val("f-phone"),car:val("f-car"),plate:val("f-plate").toUpperCase(),color:val("f-color"),artist:val("f-artist"),installer:val("f-installer"),operator:val("f-operator"),assigned:[val("f-artist"),val("f-installer"),val("f-operator")].filter(Boolean).map(empName).join(", ")||cur.assigned||"",service:val("f-service"),film:val("f-film"),qty:Math.max(1,Number(val("f-qty"))||1),unitPrice:Number(val("f-unit"))||0,price:Number(val("f-price"))||0,dropoff:val("f-dropoff"),time:val("f-time"),due:val("f-due"),notes:val("f-notes"),updated:new Date().toISOString()});
     const persist=async(msg)=>{ const data=collect(); delete data.id; try{ const id=await save("jobs",cur.id,data); cur={...data,id}; toast(msg); return cur; }catch(e){ toast("Hindi na-save: "+(e.message||e.code)); } };
     root.querySelector("#x").onclick=closeDrawer; const dq=root.querySelector("#docQuote"); if(dq){ dq.onclick=()=>jobDoc("quote",collect()); root.querySelector("#docReceipt").onclick=()=>jobDoc("receipt",collect()); root.querySelector("#docBooking").onclick=()=>jobDoc("booking",collect()); root.querySelector("#custMsg").onclick=()=>msgDrawer(collect()); bindJobExtras(root,()=>cur,persist); bindJobProfit(root,()=>cur,persist); } const gm=root.querySelector("#giveMerit"); if(gm) gm.onclick=()=>meritForm({jobId:cur.id});
-    root.querySelector("#f-service").addEventListener("change",e=>{ const s=state.services.find(x=>x.name===e.target.value); const p=root.querySelector("#f-price"); if(s&&!p.value) p.value=s.price; });
+    const qEl=root.querySelector("#f-qty"), uEl=root.querySelector("#f-unit"), pEl=root.querySelector("#f-price");
+    const reTotal=()=>{ const q=Math.max(1,Number(qEl.value)||1), u=Number(uEl.value)||0; if(u) pEl.value=q*u; };
+    qEl.addEventListener("input",reTotal); uEl.addEventListener("input",reTotal);
+    pEl.addEventListener("input",()=>{ const q=Math.max(1,Number(qEl.value)||1); if(q===1) uEl.value=pEl.value; });
+    root.querySelector("#f-service").addEventListener("change",e=>{ const s=state.services.find(x=>x.name===e.target.value); if(s&&!uEl.value){ uEl.value=s.price; reTotal(); } });
     root.querySelectorAll("[data-stage]").forEach(b=>b.onclick=async()=>{ cur.status=b.dataset.stage; if(cur.status==="done"&&!cur.released) cur.released=today(); root.querySelectorAll("[data-stage]").forEach(x=>x.setAttribute("aria-pressed",x===b)); if(cur.id||val("f-customer")) { await persist("Moved to "+stageLabel(cur.status)); } });
     root.querySelector("#jf").addEventListener("submit",async e=>{ e.preventDefault(); if(await persist("Saved")) closeDrawer(); });
     root.querySelector("#addPay").onclick=async()=>{ const amt=Number(root.querySelector("#p-amt").value); if(!amt){ toast("Ilagay ang amount"); return; } if(!val("f-customer")){ toast("Ilagay muna ang customer name"); return; }
@@ -2237,10 +2244,12 @@ async function drawJobDoc(kind,j){
   T(j.customer||"—",M,y+28,{f:D,w:700,s:26,max:W/2-M-20}); if(j.phone) T(j.phone,M,y+50,{s:13,c:MUT});
   T(j.car||"—",W/2+10,y+28,{f:D,w:700,s:22,max:W/2-M-10}); T([j.plate?`Plate ${j.plate}`:"",j.color?`Color ${j.color}`:""].filter(Boolean).join(" · "),W/2+10,y+50,{s:13,c:MUT,max:W/2-M-10});
   y+=84; rule(M,y,W-M);
-  y+=30; rr(M,y-20,W-2*M,30,5,SOFT); T("DESCRIPTION",M+12,y,{s:10.5,w:700,c:MUT,ls:1}); T("AMOUNT",W-M-12,y,{s:10.5,w:700,c:MUT,a:"right",ls:1});
-  y+=36; T(j.service||"Sticker / decal work",M+12,y,{s:15,w:700,max:W-2*M-180}); T(P(j.price),W-M-12,y,{s:15,w:700,a:"right"});
-  if(j.film){ y+=22; T(`Film / color: ${j.film}`,M+12,y,{s:12.5,c:MUT,max:W-2*M-180}); }
-  if(j.notes&&kind==="quote"){ y=wrap(j.notes,M+12,y+24,W-2*M-200,{s:12,c:MUT,lh:17})-4; }
+  const qty=Math.max(1,num(j.qty)||1), unit=num(j.unitPrice)||(num(j.price)/qty), multi=qty>1, cQ=W-M-250, cU=W-M-130;
+  y+=30; rr(M,y-20,W-2*M,30,5,SOFT); T("DESCRIPTION",M+12,y,{s:10.5,w:700,c:MUT,ls:1}); if(multi){ T("QTY",cQ,y,{s:10.5,w:700,c:MUT,a:"center",ls:1}); T("UNIT PRICE",cU,y,{s:10.5,w:700,c:MUT,a:"right",ls:1}); } T("AMOUNT",W-M-12,y,{s:10.5,w:700,c:MUT,a:"right",ls:1});
+  const dMax=multi?cQ-M-50:W-2*M-180;
+  y+=36; T(j.service||"Sticker / decal work",M+12,y,{s:15,w:700,max:dMax}); if(multi){ T(String(qty),cQ,y,{s:15,w:700,a:"center"}); T(P(unit),cU,y,{s:14,w:600,a:"right"}); } T(P(j.price),W-M-12,y,{s:15,w:700,a:"right"});
+  if(j.film){ y+=22; T(`Film / color: ${j.film}`,M+12,y,{s:12.5,c:MUT,max:dMax}); }
+  if(j.notes&&kind==="quote"){ y+=26; T(multi?"INCLUDED PER UNIT":"INCLUDED",M+12,y,{s:9.5,w:700,c:ACC,ls:1.2}); y=wrap(j.notes,M+12,y+20,dMax,{s:12.5,c:INK,lh:18})-4; }
   y+=20; rule(M,y,W-M);
   const tot=[["Total",P(j.price)]];
   if(kind==="receipt"){ tot.push(["Total paid",P(paid(j))],["Balance",P(balance(j))]); }
@@ -2261,13 +2270,41 @@ async function drawJobDoc(kind,j){
     ["Please arrive on time on your scheduled date.","Message us at least 1 day before if you need to reschedule.",`Target release: ${j.due?fmtL(j.due):"to be advised"}.`,"Please remove valuables from the vehicle before drop-off."].forEach(t=>{ y+=22; T("•  "+t,M,y,{s:13,c:INK}); });
   } else {
     T("TERMS",M,y,{s:10,c:MUT,w:700,ls:1.5}); y+=8;
-    ["Valid for 15 days from the date above.","50% downpayment to confirm the schedule; balance upon release.",`Target release: ${j.due?fmtL(j.due):"to be scheduled"}.`,"Price may change if the vehicle has paint damage or parts that need removal."]
+    ["Price includes materials and installation.","Valid for 15 days from the date above.","50% downpayment to confirm the schedule; balance upon release.",`Target release: ${j.due?fmtL(j.due):"to be scheduled"}.`,"Warranty: free repair or replacement. Lifting edges covered for 1 month from release.","Price may change if the vehicle has paint damage or parts that need removal."]
       .forEach(t=>{ y+=22; T("•  "+t,M,y,{s:13,c:INK}); });
   }
   const sy=H-120; rule(M,sy,M+280,INK); T(({quote:"Prepared by",receipt:"Received by (Decalboyz)",booking:"Confirmed by (Decalboyz)"})[kind],M,sy+18,{s:11.5,c:MUT});
   rule(W-M-280,sy,W-M,INK); T(kind==="receipt"?"Customer signature / date":kind==="booking"?"Customer":"Customer conformé / date",W-M-280,sy+18,{s:11.5,c:MUT});
   rule(M,H-56,W-M); T("Thank you for choosing Decalboyz!",M,H-32,{s:12,w:700,c:ACC}); T(({quote:"This is a quotation, not an official receipt.",receipt:"Acknowledgement receipt. Not a BIR official receipt.",booking:"Booking confirmation. Not an official receipt."})[kind],W-M,H-32,{s:11,c:MUT,a:"right"});
   return cv;
+}
+/* ---------- quick quotation: fill in, save as inquiry, get the image/PDF ---------- */
+function quickQuote(){
+  const svcOpts=state.services.map(s=>`<option value="${esc(s.name)}">${esc(s.name)} · ${peso(s.price)}</option>`).join("");
+  const due=new Date(Date.now()+7*864e5).toISOString().slice(0,10);
+  openDrawer(`<div class="row"><h2>⚡ Quick Quotation</h2><button class="btn small" id="x">Close</button></div>
+    <div class="svc">Punan lang, tapos lalabas agad ang quotation (image at PDF) na pwede i-attach sa Messenger o email. Naka-save din ito sa Job Board bilang Inquiry.</div>
+    <form id="qf" class="section"><div class="grid2">
+      <label class="f full">Customer / company<input id="q-customer" required placeholder="Juan Dela Cruz / ABC Trucking"></label>
+      <label class="f">Contact no.<input id="q-phone" inputmode="tel" placeholder="09XX-XXX-XXXX"></label>
+      <label class="f">Vehicle<input id="q-car" placeholder="Honda Click 125 / Sinotruk HOWO"></label>
+      <label class="f full">Description<input id="q-service" required list="qSvc" placeholder="Full printed decals"><datalist id="qSvc">${svcOpts}</datalist></label>
+      <label class="f">Qty / units<input id="q-qty" type="number" min="1" step="1" value="1"></label>
+      <label class="f">Price per unit (₱)<input id="q-unit" type="number" min="0" step="50" required></label>
+      <label class="f full">Kasama / inclusions (isa kada linya)<textarea id="q-notes" rows="5" placeholder="Front name&#10;Door markings&#10;FOR HIRE / KEEP DISTANCE"></textarea></label>
+      <label class="f">Target release<input id="q-due" type="date" value="${due}"></label>
+      <label class="f">Total<input id="q-total" readonly tabindex="-1" style="font-weight:800"></label>
+    </div><div class="row"><span class="svc">Valid 15 days · installation included</span><button class="btn primary" type="submit">Gawin ang quotation</button></div></form>`,root=>{
+    const v=id=>root.querySelector("#"+id).value.trim(), tot=()=>Math.max(1,Number(v("q-qty"))||1)*(Number(v("q-unit"))||0);
+    const show=()=>{ root.querySelector("#q-total").value=peso(tot()); }; show();
+    root.querySelector("#x").onclick=closeDrawer;
+    root.querySelector("#q-qty").oninput=show; root.querySelector("#q-unit").oninput=show;
+    root.querySelector("#q-service").addEventListener("change",e=>{ const s=state.services.find(x=>x.name===e.target.value); if(s&&!v("q-unit")){ root.querySelector("#q-unit").value=s.price; show(); } });
+    root.querySelector("#qf").addEventListener("submit",async e=>{ e.preventDefault();
+      const qty=Math.max(1,Number(v("q-qty"))||1), unit=Number(v("q-unit"))||0;
+      const data={status:"inquiry",payments:[],created:today(),customer:v("q-customer"),phone:v("q-phone"),car:v("q-car"),plate:"",color:"",service:v("q-service"),film:"",qty,unitPrice:unit,price:qty*unit,dropoff:"",time:"",due:v("q-due"),notes:v("q-notes"),updated:new Date().toISOString()};
+      try{ const id=await save("jobs",null,data); toast("Saved sa Job Board (Inquiry)"); jobDoc("quote",{...data,id}); }catch(err){ toast("Hindi na-save: "+(err.message||err.code)); } });
+  });
 }
 async function jobDoc(kind,j){
   const cv=await drawJobDoc(kind,j), base=`${({quote:"Quotation",receipt:"Receipt",booking:"Booking"})[kind]}_${(j.plate||j.customer||"job").replace(/[^A-Za-z0-9]+/g,"_")}`;
@@ -2850,6 +2887,7 @@ function meritForm(pre){
 document.querySelector("nav.tabs").addEventListener("click",e=>{ const b=e.target.closest("[data-view]"); if(!b) return; state.view=b.dataset.view; try{localStorage.setItem("dbz-view",state.view)}catch(_){} render(); });
 document.getElementById("q").addEventListener("input",e=>{ state.q=e.target.value; render(); });
 document.getElementById("newJob").onclick=()=>jobForm(null);
+document.getElementById("quickQuote").onclick=()=>quickQuote();
 document.getElementById("view").addEventListener("click",e=>{
   const em=e.target.closest("[data-emp]"); if(em){ empForm(state.employees.find(x=>x.id===em.dataset.emp)); return; }
   const sl=e.target.closest("[data-slip]"); if(sl){ const emp=state.employees.find(x=>x.id===sl.dataset.slip); if(emp) slipForm(emp); return; }
