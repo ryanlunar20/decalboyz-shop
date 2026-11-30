@@ -1,5 +1,10 @@
-// Firebase settings for the Decalboyz customer website.
-// Paste the same firebaseConfig used by the staff system here.
-// While apiKey is empty, the site still works: reviews, prices, hours and
-// before/after photos just use the built-in defaults below.
-window.DECALBOYZ_FIREBASE = {apiKey:"",authDomain:"",projectId:"",appId:""};
+// Firebase settings for the Decalboyz customer website (same project as the staff system).
+// These web keys are public by design; access is controlled by Firestore rules.
+window.DECALBOYZ_FIREBASE = {
+  apiKey: "AIzaSyAHvTSVg7BD-puXgnVK6PSCooz8QIU4aBQ",
+  authDomain: "decalboyz-shop.firebaseapp.com",
+  projectId: "decalboyz-shop",
+  storageBucket: "decalboyz-shop.firebasestorage.app",
+  messagingSenderId: "106264371331",
+  appId: "1:106264371331:web:28d48844694654efe0bbb6"
+};
